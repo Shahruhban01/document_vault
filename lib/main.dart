@@ -1,23 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_app_check/firebase_app_check.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'screens/splash_screen.dart';
+import 'screens/auth_screen.dart';
+import 'screens/home_screen.dart';
+import 'widgets/secure_app_wrapper.dart';
+import 'widgets/passcode_wrapper.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
   await Firebase.initializeApp();
   
-  // Initialize App Check (optional - removes warnings)
-  await FirebaseAppCheck.instance.activate(
-    androidProvider: AndroidProvider.debug, // Use .playIntegrity for production
-    appleProvider: AppleProvider.debug, // Use .appAttest for production
-  );
-  
-  runApp(DocumentVaultApp());
+  runApp(MyApp());
 }
 
-class DocumentVaultApp extends StatelessWidget {
+class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -28,7 +26,33 @@ class DocumentVaultApp extends StatelessWidget {
         primaryColor: Color(0xFF667eea),
         visualDensity: VisualDensity.adaptivePlatformDensity,
       ),
-      home: SplashScreen(),
+      home: SecureAppWrapper(
+        child: AuthStateHandler(),
+      ),
+    );
+  }
+}
+
+// This widget handles the authentication state properly
+class AuthStateHandler extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<User?>(
+      stream: FirebaseAuth.instance.authStateChanges(),
+      builder: (context, snapshot) {
+        // Show splash while determining auth state
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return SplashScreen();
+        }
+        
+        // User is signed in - show passcode wrapper
+        if (snapshot.hasData && snapshot.data != null) {
+          return PasscodeWrapper(child: HomeScreen());
+        }
+        
+        // User is not signed in - show auth screen
+        return AuthScreen();
+      },
     );
   }
 }

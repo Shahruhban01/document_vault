@@ -1,3 +1,6 @@
+import 'package:document_vault/screens/passcode_setup_screen.dart';
+import 'package:document_vault/screens/passcode_unlock_screen.dart';
+import 'package:document_vault/services/passcode_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
@@ -11,10 +14,10 @@ class AuthScreen extends StatefulWidget {
 class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
   final AuthService _authService = AuthService();
   final _formKey = GlobalKey<FormState>();
-  
+
   bool _isLogin = true;
   bool _isLoading = false;
-  
+
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _nameController = TextEditingController();
@@ -30,18 +33,18 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
       duration: Duration(milliseconds: 1500),
       vsync: this,
     );
-    
+
     _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(parent: _animationController, curve: Curves.easeInOut),
     );
-    
-    _slideAnimation = Tween<Offset>(
-      begin: Offset(0, 0.3),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _animationController,
-      curve: Curves.easeOutBack,
-    ));
+
+    _slideAnimation = Tween<Offset>(begin: Offset(0, 0.3), end: Offset.zero)
+        .animate(
+          CurvedAnimation(
+            parent: _animationController,
+            curve: Curves.easeOutBack,
+          ),
+        );
 
     _animationController.forward();
   }
@@ -80,19 +83,19 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
                             // Logo and title
                             _buildHeader(),
                             SizedBox(height: 30),
-                            
+
                             // Form fields
                             _buildFormFields(),
                             SizedBox(height: 20),
-                            
+
                             // Sign in/up button
                             _buildAuthButton(),
                             SizedBox(height: 20),
-                            
+
                             // Google sign in
                             _buildGoogleSignIn(),
                             SizedBox(height: 20),
-                            
+
                             // Toggle between login/signup
                             _buildToggleButton(),
                           ],
@@ -134,10 +137,7 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
         ),
         Text(
           _isLogin ? 'Sign in to your account' : 'Sign up to get started',
-          style: TextStyle(
-            fontSize: 14,
-            color: Colors.grey[600],
-          ),
+          style: TextStyle(fontSize: 14, color: Colors.grey[600]),
         ),
       ],
     );
@@ -151,10 +151,11 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
             controller: _nameController,
             label: 'Full Name',
             icon: Icons.person,
-            validator: (value) => value!.isEmpty ? 'Please enter your name' : null,
+            validator: (value) =>
+                value!.isEmpty ? 'Please enter your name' : null,
           ),
         if (!_isLogin) SizedBox(height: 16),
-        
+
         _buildTextField(
           controller: _emailController,
           label: 'Email',
@@ -169,7 +170,7 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
           },
         ),
         SizedBox(height: 16),
-        
+
         _buildTextField(
           controller: _passwordController,
           label: 'Password',
@@ -278,7 +279,8 @@ class _AuthScreenState extends State<AuthScreen> with TickerProviderStateMixin {
     );
   }
 
-// In your auth screen, wrap authentication calls with proper error handling
+  // In your auth screen, wrap authentication calls with proper error handling
+// Update your _handleEmailAuth method:
 Future<void> _handleEmailAuth() async {
   if (!_formKey.currentState!.validate()) return;
 
@@ -301,9 +303,15 @@ Future<void> _handleEmailAuth() async {
     }
 
     if (result != null && result.user != null) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (context) => HomeScreen()),
+      // DON'T NAVIGATE MANUALLY!
+      // Let the AuthStateHandler in main.dart handle navigation
+      // The StreamBuilder will automatically navigate to PasscodeWrapper
+      
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_isLogin ? 'Welcome back!' : 'Account created successfully!'),
+          backgroundColor: Colors.green,
+        ),
       );
     }
   } catch (e) {
@@ -320,23 +328,28 @@ Future<void> _handleEmailAuth() async {
   }
 }
 
-  Future<void> _handleGoogleSignIn() async {
-    setState(() => _isLoading = true);
+// Update your Google sign-in method too:
+Future<void> _handleGoogleSignIn() async {
+  setState(() => _isLoading = true);
 
-    try {
-      await _authService.signInWithGoogle();
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (context) => HomeScreen()),
-      );
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
-      );
-    } finally {
-      setState(() => _isLoading = false);
-    }
+  try {
+    await _authService.signInWithGoogle();
+    // DON'T NAVIGATE MANUALLY - let AuthStateHandler handle it
+    
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Signed in with Google!'),
+        backgroundColor: Colors.green,
+      ),
+    );
+  } catch (e) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(e.toString())),
+    );
+  } finally {
+    setState(() => _isLoading = false);
   }
+}
 
   @override
   void dispose() {

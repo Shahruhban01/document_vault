@@ -1,3 +1,5 @@
+import 'package:document_vault/services/document_service.dart';
+import 'package:document_vault/widgets/download_progress_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -72,17 +74,14 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
           children: [
             CircularProgressIndicator(color: Colors.white),
             SizedBox(height: 16),
-            Text(
-              'Loading document...',
-              style: TextStyle(color: Colors.white),
-            ),
+            Text('Loading document...', style: TextStyle(color: Colors.white)),
           ],
         ),
       );
     }
 
     String extension = _docData['fileExtension'] ?? '';
-    
+
     switch (extension.toLowerCase()) {
       case '.pdf':
         return _buildPdfView();
@@ -100,10 +99,7 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
   Widget _buildPdfView() {
     if (_localPath == null) {
       return Center(
-        child: Text(
-          'Error loading PDF',
-          style: TextStyle(color: Colors.white),
-        ),
+        child: Text('Error loading PDF', style: TextStyle(color: Colors.white)),
       );
     }
 
@@ -136,14 +132,10 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
       child: Center(
         child: CachedNetworkImage(
           imageUrl: _docData['downloadUrl'],
-          placeholder: (context, url) => CircularProgressIndicator(
-            color: Colors.white,
-          ),
-          errorWidget: (context, url, error) => Icon(
-            Icons.error,
-            color: Colors.white,
-            size: 64,
-          ),
+          placeholder: (context, url) =>
+              CircularProgressIndicator(color: Colors.white),
+          errorWidget: (context, url, error) =>
+              Icon(Icons.error, color: Colors.white, size: 64),
           fit: BoxFit.contain,
         ),
       ),
@@ -155,9 +147,7 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
       future: _loadTextContent(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return Center(
-            child: CircularProgressIndicator(color: Colors.white),
-          );
+          return Center(child: CircularProgressIndicator(color: Colors.white));
         }
 
         if (snapshot.hasError) {
@@ -174,11 +164,7 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
           child: SingleChildScrollView(
             child: Text(
               snapshot.data ?? 'No content',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 16,
-                height: 1.5,
-              ),
+              style: TextStyle(color: Colors.white, fontSize: 16, height: 1.5),
             ),
           ),
         );
@@ -191,11 +177,7 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            Icons.insert_drive_file,
-            size: 80,
-            color: Colors.white70,
-          ),
+          Icon(Icons.insert_drive_file, size: 80, color: Colors.white70),
           SizedBox(height: 16),
           Text(
             'Preview not available',
@@ -208,10 +190,7 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
           SizedBox(height: 8),
           Text(
             'This file type cannot be previewed',
-            style: TextStyle(
-              color: Colors.white70,
-              fontSize: 14,
-            ),
+            style: TextStyle(color: Colors.white70, fontSize: 14),
           ),
           SizedBox(height: 24),
           ElevatedButton.icon(
@@ -231,11 +210,11 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
   Future<void> _loadDocument() async {
     try {
       String extension = _docData['fileExtension'] ?? '';
-      
+
       if (extension.toLowerCase() == '.pdf') {
         await _downloadForViewing();
       }
-      
+
       setState(() {
         _isLoading = false;
       });
@@ -251,11 +230,11 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
     try {
       String url = _docData['downloadUrl'];
       String fileName = _docData['fileName'];
-      
+
       final response = await http.get(Uri.parse(url));
       final directory = await getTemporaryDirectory();
       final file = File('${directory.path}/$fileName');
-      
+
       await file.writeAsBytes(response.bodyBytes);
       _localPath = file.path;
     } catch (e) {
@@ -273,24 +252,72 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
     }
   }
 
-  void _shareDocument() {
-    // Implement share functionality
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Share functionality coming soon!'),
-        backgroundColor: Color(0xFF667eea),
-      ),
-    );
+  // In document_viewer_screen.dart
+
+  void _shareDocument() async {
+    try {
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => AlertDialog(
+          content: Row(
+            children: [
+              CircularProgressIndicator(color: Colors.white),
+              SizedBox(width: 16),
+              Text(
+                'Preparing to share...',
+                style: TextStyle(color: Colors.white),
+              ),
+            ],
+          ),
+          backgroundColor: Colors.black87,
+        ),
+      );
+
+      String downloadUrl = _docData['downloadUrl'];
+      String fileName = _docData['fileName'];
+
+      final DocumentService documentService = DocumentService();
+      await documentService.shareDocument(downloadUrl, fileName);
+
+      Navigator.pop(context); // Close loading dialog
+    } catch (e) {
+      Navigator.pop(context); // Close loading dialog
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Share failed: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
 
-  void _downloadDocument() {
-    // Implement download functionality
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Download functionality coming soon!'),
-        backgroundColor: Color(0xFF667eea),
-      ),
-    );
+  void _downloadDocument() async {
+    try {
+      String downloadUrl = _docData['downloadUrl'];
+      String fileName = _docData['fileName'];
+
+      // Show download progress dialog with context for permissions
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => DownloadProgressDialog(
+          fileName: fileName,
+          downloadFuture: DocumentService().downloadDocument(
+            context,
+            downloadUrl,
+            fileName,
+          ), // Fixed: added context
+        ),
+      );
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Download failed: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
 
   void _showDocumentInfo() {
@@ -328,7 +355,10 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
             ),
             SizedBox(height: 20),
             _buildInfoRow('Name', _docData['fileName'] ?? 'Unknown'),
-            _buildInfoRow('Type', _docData['fileExtension']?.toUpperCase() ?? 'Unknown'),
+            _buildInfoRow(
+              'Type',
+              _docData['fileExtension']?.toUpperCase() ?? 'Unknown',
+            ),
             _buildInfoRow('Size', _formatFileSize(_docData['fileSize'] ?? 0)),
             _buildInfoRow('Uploaded', _formatDate(_docData['uploadedAt'])),
             SizedBox(height: 20),
@@ -363,10 +393,7 @@ class _DocumentViewerScreenState extends State<DocumentViewerScreen> {
             width: 80,
             child: Text(
               label,
-              style: TextStyle(
-                color: Colors.grey[600],
-                fontSize: 14,
-              ),
+              style: TextStyle(color: Colors.grey[600], fontSize: 14),
             ),
           ),
           Expanded(
